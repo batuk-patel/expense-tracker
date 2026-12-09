@@ -17,6 +17,8 @@ let trips = [];
 let tripCustomFields = [];
 let currentTripFilter = 'all';
 let currentActivityFilter = 'all';
+let selectedExpenseCategory = null;
+let selectedCustomFieldId = null;
 
 const APP_TIMEZONE = 'Asia/Kolkata';
 
@@ -50,6 +52,8 @@ const tollLogsList = document.getElementById('toll-logs-list');
 const fuelLogsList = document.getElementById('fuel-logs-list');
 const accommodationLogsList = document.getElementById('accommodation-logs-list');
 const foodLogsList = document.getElementById('food-logs-list');
+const combinedLogsList = document.getElementById('combined-logs-list');
+const badgeCombinedCountEl = document.getElementById('badge-combined-count');
 
 const toastEl = document.getElementById('toast');
 
@@ -82,15 +86,30 @@ const customExpenseFieldSelect = document.getElementById('custom-expense-field')
 const customExpenseAmountGroup = document.getElementById('custom-expense-amount-group');
 const customExpenseTextGroup = document.getElementById('custom-expense-text-group');
 const customExpenseNumberGroup = document.getElementById('custom-expense-number-group');
+const customExpenseFieldGroup = document.getElementById('custom-expense-field-group');
+const expenseCategoryButtons = document.getElementById('expense-category-buttons');
+const expenseCategoryPanel = document.getElementById('expense-category-panel');
 const customLogsList = document.getElementById('custom-logs-list');
 const badgeCustomCountEl = document.getElementById('badge-custom-count');
+const historyPage = document.getElementById('history-page');
+const historyPageTitle = document.getElementById('history-page-title');
+const historyPageContent = document.getElementById('history-page-content');
+const historyBackButton = document.getElementById('btn-history-back');
+const historyCards = {
+    combined: { card: document.getElementById('card-combined-logs'), title: 'Combined Expenses' },
+    toll: { card: document.getElementById('card-toll-logs'), title: 'Toll Payments' },
+    fuel: { card: document.getElementById('card-fuel-logs'), title: 'Fuel Purchases' },
+    accommodation: { card: document.getElementById('card-accommodation-logs'), title: 'Accommodation' },
+    food: { card: document.getElementById('card-food-logs'), title: 'Food Expenses' }
+};
+let lastHistoryTrigger = null;
 
-let currentTheme = 'dark';
+let currentTheme = 'light';
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
     const savedTheme = localStorage.getItem('themeMode');
-    currentTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    currentTheme = savedTheme || 'light';
     applyTheme(currentTheme);
 
     const savedFilter = localStorage.getItem('currentTripFilter');
@@ -99,10 +118,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedActivity = localStorage.getItem('currentActivityFilter');
     if (savedActivity) currentActivityFilter = savedActivity;
 
+    setupPageSections();
     startClock();
     fetchData();
     setupEventListeners();
 });
+
+function setupPageSections() {
+    const main = document.querySelector('.main-split');
+    const formColumn = main?.querySelector('.form-column');
+    const logsColumn = main?.querySelector('.logs-column');
+
+    if (formColumn) expenseCategoryPanel.appendChild(formColumn);
+    if (logsColumn) historyPageContent.appendChild(logsColumn);
+    main?.remove();
+}
+
+function openHistory(category, trigger) {
+    const history = historyCards[category];
+    if (!history) return;
+
+    historyPageContent.querySelectorAll('.logs-card').forEach(card => card.classList.add('hidden'));
+    history.card.classList.remove('hidden');
+    historyPageTitle.textContent = `${history.title} History`;
+    historyPage.classList.remove('hidden');
+    historyPage.scrollTop = 0;
+    document.body.classList.add('history-open');
+    lastHistoryTrigger = trigger;
+    historyBackButton.focus();
+}
+
+function closeHistory() {
+    historyPage.classList.add('hidden');
+    document.body.classList.remove('history-open');
+    if (lastHistoryTrigger) lastHistoryTrigger.focus();
+}
 
 // Real-Time Clock
 function startClock() {
@@ -254,7 +304,43 @@ function updateCustomExpenseFieldSelect() {
         opt.dataset.fieldType = field.fieldType;
         customExpenseFieldSelect.appendChild(opt);
     });
+    if (selectedExpenseCategory === 'custom' && tripCustomFields.some(field => field.id === selectedCustomFieldId)) {
+        customExpenseFieldSelect.value = selectedCustomFieldId;
+    }
+    renderExpenseCategoryButtons();
     updateCustomExpenseInputVisibility();
+}
+
+function renderExpenseCategoryButtons() {
+    expenseCategoryButtons.querySelectorAll('[data-category="custom"]').forEach(button => button.remove());
+
+    if (selectedExpenseCategory === 'custom' && !tripCustomFields.some(field => field.id === selectedCustomFieldId)) {
+        selectedExpenseCategory = null;
+        selectedCustomFieldId = null;
+    }
+
+    tripCustomFields.forEach(field => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'category-button category-orange';
+        button.dataset.category = 'custom';
+        button.dataset.fieldId = field.id;
+        button.textContent = field.name;
+        button.setAttribute('aria-pressed', 'false');
+        expenseCategoryButtons.appendChild(button);
+    });
+    updateExpenseCategoryButtons();
+}
+
+function updateExpenseCategoryButtons() {
+    expenseCategoryButtons.querySelectorAll('.category-button').forEach(button => {
+        const category = button.dataset.category;
+        const visibleForFilter = currentActivityFilter === 'all' || currentActivityFilter === category;
+        button.classList.toggle('hidden', !visibleForFilter);
+        const isSelected = selectedExpenseCategory === category
+            && (category !== 'custom' || Number(button.dataset.fieldId) === selectedCustomFieldId);
+        button.setAttribute('aria-pressed', isSelected);
+    });
 }
 
 function updateCustomExpenseInputVisibility() {
@@ -360,19 +446,14 @@ function updateUI() {
     const cardFuelForm = document.getElementById('card-fuel-form');
     const cardAccForm  = document.getElementById('card-accommodation-form');
     const cardFoodForm = document.getElementById('card-food-form');
-    const cardTollLogs = document.getElementById('card-toll-logs');
-    const cardFuelLogs = document.getElementById('card-fuel-logs');
-    const cardAccLogs  = document.getElementById('card-accommodation-logs');
-    const cardFoodLogs = document.getElementById('card-food-logs');
+    cardTollForm?.classList.toggle('hidden', !showToll || selectedExpenseCategory !== 'toll');
+    cardFuelForm?.classList.toggle('hidden', !showFuel || selectedExpenseCategory !== 'fuel');
+    cardAccForm?.classList.toggle('hidden', !showStay || selectedExpenseCategory !== 'accommodation');
+    cardFoodForm?.classList.toggle('hidden', !showFood || selectedExpenseCategory !== 'food');
+    cardCustomExpenseForm?.classList.toggle('hidden', !getSelectedTripId() || selectedExpenseCategory !== 'custom');
+    customExpenseFieldGroup.classList.toggle('hidden', selectedExpenseCategory === 'custom');
 
-    cardTollForm?.classList.toggle('hidden', !showToll);
-    cardFuelForm?.classList.toggle('hidden', !showFuel);
-    cardAccForm?.classList.toggle('hidden', !showStay);
-    cardFoodForm?.classList.toggle('hidden', !showFood);
-    cardTollLogs?.classList.toggle('hidden', !showToll);
-    cardFuelLogs?.classList.toggle('hidden', !showFuel);
-    cardAccLogs?.classList.toggle('hidden', !showStay);
-    cardFoodLogs?.classList.toggle('hidden', !showFood);
+    updateExpenseCategoryButtons();
 
     filteredTolls.sort((a, b) => new Date(b.entryTime) - new Date(a.entryTime));
     filteredFuels.sort((a, b) => new Date(b.entryTime) - new Date(a.entryTime));
@@ -424,7 +505,74 @@ function updateUI() {
     renderAccommodationLogs(filteredAccommodation);
     renderFoodLogs(filteredFood);
     renderCustomLogs(filteredCustom);
+    renderCombinedLogs(filteredTolls, filteredFuels, filteredAccommodation, filteredFood, filteredCustom);
     badgeCustomCountEl.textContent = `${filteredCustom.length} entries`;
+}
+
+function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
+    const entries = [
+        ...tolls.map(entry => ({
+            entry,
+            category: 'Toll',
+            badgeClass: 'badge-blue',
+            detail: entry.location || 'Toll expense',
+            extra: entry.tollType ? `Toll type: ${entry.tollType}` : null
+        })),
+        ...fuels.map(entry => ({
+            entry,
+            category: 'Fuel',
+            badgeClass: 'badge-green',
+            detail: entry.location || 'Fuel purchase',
+            extra: entry.liters != null ? `${entry.liters.toFixed(2)} L` : null
+        })),
+        ...accommodation.map(entry => ({
+            entry,
+            category: 'Accommodation',
+            badgeClass: 'badge-pink',
+            detail: entry.name || 'Accommodation'
+        })),
+        ...food.map(entry => ({
+            entry,
+            category: 'Food',
+            badgeClass: 'badge-rose',
+            detail: entry.name || 'Food'
+        })),
+        ...custom
+            .filter(entry => entry.customField && entry.customField.fieldType === 'AMOUNT' && entry.amount != null)
+            .map(entry => ({
+                entry,
+                category: `Custom · ${entry.customField.name}`,
+                badgeClass: 'badge-orange',
+                detail: 'Custom expense'
+            }))
+    ].sort((a, b) => new Date(b.entry.entryTime) - new Date(a.entry.entryTime));
+
+    badgeCombinedCountEl.textContent = `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`;
+    if (entries.length === 0) {
+        combinedLogsList.innerHTML = `
+            <div class="empty-state">
+                <p>No expenses logged yet.</p>
+            </div>`;
+        return;
+    }
+
+    combinedLogsList.innerHTML = entries.map(({ entry, category, badgeClass, detail, extra }) => `
+        <div class="log-item combined-log-item">
+            <div class="log-details">
+                <div class="log-title-row">
+                    <span class="badge ${badgeClass}">${escapeHTML(category)}</span>
+                    <span class="log-location">${escapeHTML(detail)}</span>
+                </div>
+                ${extra ? `<div class="log-note">${escapeHTML(extra)}</div>` : ''}
+                ${entry.note ? `<div class="log-note">${escapeHTML(entry.note)}</div>` : ''}
+                ${entry.trip ? `<span class="badge-trip-link">${escapeHTML(entry.trip.name)}</span>` : ''}
+                <span class="log-time">${formatDateTime(entry.entryTime)}</span>
+            </div>
+            <div class="log-action-side">
+                <span class="log-amount">${formatCurrency(entry.amount)}</span>
+            </div>
+        </div>
+    `).join('');
 }
 
 // Render Toll Logs
@@ -609,6 +757,32 @@ function renderCustomLogs(entries) {
 
 // Event Listeners for Forms and Toolbar
 function setupEventListeners() {
+    document.querySelectorAll('.kpi-card[data-history-category]').forEach(card => {
+        const category = card.dataset.historyCategory;
+        card.addEventListener('click', () => openHistory(category, card));
+        card.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openHistory(category, card);
+            }
+        });
+    });
+
+    historyBackButton.addEventListener('click', closeHistory);
+
+    expenseCategoryButtons.addEventListener('click', (e) => {
+        const button = e.target.closest('.category-button');
+        if (!button) return;
+
+        selectedExpenseCategory = button.dataset.category;
+        selectedCustomFieldId = selectedExpenseCategory === 'custom' ? Number(button.dataset.fieldId) : null;
+        if (selectedExpenseCategory === 'custom') {
+            customExpenseFieldSelect.value = selectedCustomFieldId;
+            updateCustomExpenseInputVisibility();
+        }
+        updateUI();
+    });
+
     // Trip Filter Dropdown Change
     tripFilterSelect.addEventListener('change', async (e) => {
         currentTripFilter = e.target.value;

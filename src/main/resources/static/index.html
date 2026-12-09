@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Expense Tracker - Track your toll payments and fuel expenses by trip in one premium dashboard.">
-    <title>Expense Tracker</title>
+    <meta name="description" content="खर्चा पानी - Track trip expenses in one simple dashboard.">
+    <title>खर्चा पानी</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,13 +22,9 @@
         <!-- Header -->
         <header class="app-header">
             <div class="logo-area">
-                <div class="logo-icon">
-                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-                    </svg>
-                </div>
-                <div>
-                    <h1 id="app-title">Expense Tracker</h1>
+                <div class="logo-icon" aria-hidden="true">💸</div>
+                <div class="brand-copy">
+                    <h1 id="app-title">खर्चा पानी</h1>
                     <p class="subtitle">Toll · Fuel · Stay · Food</p>
                 </div>
             </div>
@@ -158,10 +154,23 @@
             </form>
         </section>
 
+        <section class="action-card category-panel" id="expense-category-panel" aria-labelledby="expense-category-title">
+            <div class="category-panel-heading">
+                <h2 class="card-title" id="expense-category-title">Add an expense</h2>
+                <p class="panel-hint">Choose a category to enter its details.</p>
+            </div>
+            <div class="category-buttons" id="expense-category-buttons" role="group" aria-label="Expense categories">
+                <button type="button" class="category-button category-blue" data-category="toll" aria-pressed="false">Toll</button>
+                <button type="button" class="category-button category-green" data-category="fuel" aria-pressed="false">Fuel</button>
+                <button type="button" class="category-button category-pink" data-category="accommodation" aria-pressed="false">Stay</button>
+                <button type="button" class="category-button category-rose" data-category="food" aria-pressed="false">Food</button>
+            </div>
+        </section>
+
         <!-- KPI Dashboard -->
         <section class="dashboard-grid" aria-label="Key Performance Indicators">
             <!-- Card 1: Total Spend -->
-            <div class="kpi-card total-spend-card" id="kpi-total-spend">
+            <div class="kpi-card total-spend-card" id="kpi-total-spend" data-history-category="combined" role="button" tabindex="0" aria-label="View combined expense history">
                 <div class="kpi-content">
                     <span class="kpi-label">Combined Total Spend</span>
                     <span class="kpi-value" id="val-total-combined">₹0.00</span>
@@ -175,7 +184,7 @@
             </div>
 
             <!-- Card 2: Toll Spend -->
-            <div class="kpi-card" id="kpi-toll-spend">
+            <div class="kpi-card" id="kpi-toll-spend" data-history-category="toll" role="button" tabindex="0" aria-label="View toll expense history">
                 <div class="kpi-content">
                     <span class="kpi-label">Toll Plaza Expense</span>
                     <span class="kpi-value" id="val-total-toll">₹0.00</span>
@@ -189,7 +198,7 @@
             </div>
 
             <!-- Card 3: Fuel Spend -->
-            <div class="kpi-card" id="kpi-fuel-spend">
+            <div class="kpi-card" id="kpi-fuel-spend" data-history-category="fuel" role="button" tabindex="0" aria-label="View fuel expense history">
                 <div class="kpi-content">
                     <span class="kpi-label">Fuel Expense</span>
                     <span class="kpi-value" id="val-total-fuel">₹0.00</span>
@@ -204,7 +213,7 @@
             </div>
 
             <!-- Card 4: Total Fuel Volume -->
-            <div class="kpi-card" id="kpi-fuel-volume">
+            <div class="kpi-card" id="kpi-fuel-volume" data-history-category="fuel" role="button" tabindex="0" aria-label="View fuel expense history">
                 <div class="kpi-content">
                     <span class="kpi-label">Fuel Consumed</span>
                     <span class="kpi-value" id="val-total-liters">0.00 L</span>
@@ -218,7 +227,7 @@
             </div>
 
             <!-- Card 5: Accommodation Spend -->
-            <div class="kpi-card" id="kpi-accommodation-spend">
+            <div class="kpi-card" id="kpi-accommodation-spend" data-history-category="accommodation" role="button" tabindex="0" aria-label="View accommodation expense history">
                 <div class="kpi-content">
                     <span class="kpi-label">Accommodation Expense</span>
                     <span class="kpi-value" id="val-total-accommodation">₹0.00</span>
@@ -232,7 +241,7 @@
             </div>
 
             <!-- Card 6: Food Spend -->
-            <div class="kpi-card" id="kpi-food-spend">
+            <div class="kpi-card" id="kpi-food-spend" data-history-category="food" role="button" tabindex="0" aria-label="View food expense history">
                 <div class="kpi-content">
                     <span class="kpi-label">Food Expense</span>
                     <span class="kpi-value" id="val-total-food">₹0.00</span>
@@ -251,7 +260,7 @@
             <!-- LEFT COLUMN: Forms -->
             <div class="form-column">
                 <!-- Toll Entry Card -->
-                <section class="action-card" id="card-toll-form">
+                <section class="action-card hidden" id="card-toll-form">
                     <h2 class="card-title">
                         <span class="icon-span color-blue">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
@@ -296,7 +305,7 @@
                 </section>
 
                 <!-- Fuel Entry Card -->
-                <section class="action-card" id="card-fuel-form">
+                <section class="action-card hidden" id="card-fuel-form">
                     <h2 class="card-title">
                         <span class="icon-span color-green">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
@@ -338,7 +347,7 @@
                 </section>
 
                 <!-- Accommodation Entry Card -->
-                <section class="action-card" id="card-accommodation-form">
+                <section class="action-card hidden" id="card-accommodation-form">
                     <h2 class="card-title">
                         <span class="icon-span color-pink">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V9l7-4 7 4v12M9 21v-6h6v6" /></svg>
@@ -376,7 +385,7 @@
                 </section>
 
                 <!-- Food Entry Card -->
-                <section class="action-card" id="card-food-form">
+                <section class="action-card hidden" id="card-food-form">
                     <h2 class="card-title">
                         <span class="icon-span color-rose">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3c.5 3.5 1.5 5.5 4.5 7.5C18 12 18.5 14 18.5 16c0 3.2-2.3 5.5-5.5 5.5S7.5 19.2 7.5 16c0-2 0.5-4 1.5-5.5C10.5 8.5 11.5 6.5 12 3z" /></svg>
@@ -422,7 +431,7 @@
                         Log Custom Expense
                     </h2>
                     <form id="custom-expense-form" class="form-container">
-                        <div class="form-group">
+                        <div class="form-group hidden" id="custom-expense-field-group">
                             <label for="custom-expense-field">Custom Field</label>
                             <div class="select-wrapper">
                                 <select id="custom-expense-field" required>
@@ -456,7 +465,7 @@
             <!-- RIGHT COLUMN: Logs/Feeds -->
             <div class="logs-column">
                 <!-- Toll Logs -->
-                <section class="logs-card" id="card-toll-logs">
+                <section class="logs-card hidden" id="card-toll-logs">
                     <div class="logs-header">
                         <h2 class="card-title">Toll Payments History</h2>
                         <span class="badge badge-blue" id="badge-toll-count">0 entries</span>
@@ -471,7 +480,7 @@
                 </section>
 
                 <!-- Fuel Logs -->
-                <section class="logs-card" id="card-fuel-logs">
+                <section class="logs-card hidden" id="card-fuel-logs">
                     <div class="logs-header">
                         <h2 class="card-title">Fuel Purchase History</h2>
                         <span class="badge badge-green" id="badge-fuel-count">0 entries</span>
@@ -486,7 +495,7 @@
                 </section>
 
                 <!-- Accommodation Logs -->
-                <section class="logs-card" id="card-accommodation-logs">
+                <section class="logs-card hidden" id="card-accommodation-logs">
                     <div class="logs-header">
                         <h2 class="card-title">Accommodation History</h2>
                         <span class="badge badge-pink" id="badge-accommodation-count">0 entries</span>
@@ -500,7 +509,7 @@
                 </section>
 
                 <!-- Food Logs -->
-                <section class="logs-card" id="card-food-logs">
+                <section class="logs-card hidden" id="card-food-logs">
                     <div class="logs-header">
                         <h2 class="card-title">Food Expense History</h2>
                         <span class="badge badge-rose" id="badge-food-count">0 entries</span>
@@ -525,9 +534,37 @@
                         </div>
                     </div>
                 </section>
+
+                <section class="logs-card hidden" id="card-combined-logs">
+                    <div class="logs-header">
+                        <h2 class="card-title">Combined Expense History</h2>
+                        <span class="badge badge-blue" id="badge-combined-count">0 entries</span>
+                    </div>
+                    <div class="logs-list-wrapper" id="combined-logs-list">
+                        <div class="empty-state">
+                            <p>No expenses logged yet.</p>
+                        </div>
+                    </div>
+                </section>
             </div>
         </main>
     </div>
+
+    <section class="history-page hidden" id="history-page" aria-labelledby="history-page-title">
+        <div class="history-page-shell">
+            <header class="history-page-header">
+                <button type="button" class="btn btn-secondary" id="btn-history-back">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
+                    <span>Back</span>
+                </button>
+                <div>
+                    <p class="history-page-eyebrow">Expense tracker</p>
+                    <h1 id="history-page-title">Expense History</h1>
+                </div>
+            </header>
+            <div id="history-page-content"></div>
+        </div>
+    </section>
 
     <!-- Edit Entry Modal -->
     <div id="edit-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Edit Entry">
