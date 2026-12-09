@@ -32,9 +32,13 @@ public class CustomExpenseEntryController {
             String textValue = textVal != null && !textVal.toString().isBlank() ? textVal.toString().trim() : null;
             Object noteVal = body.get("note");
             String note = noteVal != null && !noteVal.toString().isBlank() ? noteVal.toString().trim() : null;
+            Object locationVal = body.get("location");
+            String location = locationVal != null && !locationVal.toString().isBlank()
+                    ? locationVal.toString().trim()
+                    : null;
 
             CustomExpenseEntry saved = entryService.createEntry(
-                    tripId, fieldId, amount, textValue, numberValue, note, body.get("entryTime"));
+                    tripId, fieldId, amount, textValue, numberValue, note, location, body.get("entryTime"));
             return ResponseEntity.ok(saved);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());

@@ -6,6 +6,7 @@ const ACCOMMODATION_API = `${API_BASE}/accommodation-entries`;
 const FOOD_API = `${API_BASE}/food-entries`;
 const TRIP_API = `${API_BASE}/trips`;
 const CUSTOM_EXPENSE_API = `${API_BASE}/custom-expense-entries`;
+const LOCATION_API = `${API_BASE}/location/reverse`;
 
 // State
 let tollEntries = [];
@@ -529,13 +530,15 @@ function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
             entry,
             category: 'Accommodation',
             badgeClass: 'badge-pink',
-            detail: entry.name || 'Accommodation'
+            detail: entry.name || 'Accommodation',
+            extra: entry.location ? `Location: ${entry.location}` : null
         })),
         ...food.map(entry => ({
             entry,
             category: 'Food',
             badgeClass: 'badge-rose',
-            detail: entry.name || 'Food'
+            detail: entry.name || 'Food',
+            extra: entry.location ? `Location: ${entry.location}` : null
         })),
         ...custom
             .filter(entry => entry.customField && entry.customField.fieldType === 'AMOUNT' && entry.amount != null)
@@ -543,7 +546,8 @@ function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
                 entry,
                 category: `Custom · ${entry.customField.name}`,
                 badgeClass: 'badge-orange',
-                detail: 'Custom expense'
+                detail: 'Custom expense',
+                extra: entry.location ? `Location: ${entry.location}` : null
             }))
     ].sort((a, b) => new Date(b.entry.entryTime) - new Date(a.entry.entryTime));
 
@@ -662,6 +666,7 @@ function renderAccommodationLogs(entries) {
                     <span class="log-location">${escapeHTML(entry.name || 'Accommodation')}</span>
                     ${entry.trip ? `<span class="badge-trip-link">${escapeHTML(entry.trip.name)}</span>` : ''}
                 </div>
+                ${entry.location ? `<div class="log-note">Location: ${escapeHTML(entry.location)}</div>` : ''}
                 ${entry.note ? `<div class="log-note">${escapeHTML(entry.note)}</div>` : ''}
                 <span class="log-time">${formatDateTime(entry.entryTime)}</span>
             </div>
@@ -695,6 +700,7 @@ function renderFoodLogs(entries) {
                     <span class="log-location">${escapeHTML(entry.name || 'Food')}</span>
                     ${entry.trip ? `<span class="badge-trip-link">${escapeHTML(entry.trip.name)}</span>` : ''}
                 </div>
+                ${entry.location ? `<div class="log-note">Location: ${escapeHTML(entry.location)}</div>` : ''}
                 ${entry.note ? `<div class="log-note">${escapeHTML(entry.note)}</div>` : ''}
                 <span class="log-time">${formatDateTime(entry.entryTime)}</span>
             </div>
@@ -742,6 +748,7 @@ function renderCustomLogs(entries) {
                     ${entry.trip ? `<span class="badge-trip-link">${escapeHTML(entry.trip.name)}</span>` : ''}
                 </div>
                 <div class="log-note">${escapeHTML(formatCustomValue(entry))}</div>
+                ${entry.location ? `<div class="log-note">Location: ${escapeHTML(entry.location)}</div>` : ''}
                 ${entry.note ? `<div class="log-note">${escapeHTML(entry.note)}</div>` : ''}
                 <span class="log-time">${formatDateTime(entry.entryTime)}</span>
             </div>
@@ -757,6 +764,12 @@ function renderCustomLogs(entries) {
 
 // Event Listeners for Forms and Toolbar
 function setupEventListeners() {
+    document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest('.btn-use-current-location');
+        if (button) fillCurrentLocation(button);
+    });
+
     document.querySelectorAll('.kpi-card[data-history-category]').forEach(card => {
         const category = card.dataset.historyCategory;
         card.addEventListener('click', () => openHistory(category, card));
@@ -924,7 +937,8 @@ function setupEventListeners() {
             tripId,
             customFieldId: fieldId,
             entryTime: currentEntryTime(),
-            note: document.getElementById('custom-expense-note').value.trim() || null
+            note: document.getElementById('custom-expense-note').value.trim() || null,
+            location: document.getElementById('custom-expense-location').value.trim() || null
         };
 
         if (fieldType === 'AMOUNT') {
@@ -945,6 +959,7 @@ function setupEventListeners() {
                 const saved = await res.json();
                 customExpenseEntries.unshift(saved);
                 customExpenseForm.reset();
+                clearLocationStatus('custom-expense-location-status');
                 updateCustomExpenseFieldSelect();
                 updateUI();
                 showToast('Custom entry saved!');
@@ -1037,6 +1052,7 @@ function setupEventListeners() {
                 tollEntries.unshift(saved);
                 updateUI();
                 tollForm.reset();
+                clearLocationStatus('toll-location-status');
                 // Restore trip selection to current filter
                 restoreFormTripSelects();
                 showToast('Toll expense recorded!');
@@ -1081,6 +1097,7 @@ function setupEventListeners() {
                 fuelEntries.unshift(saved);
                 updateUI();
                 fuelForm.reset();
+                clearLocationStatus('fuel-location-status');
                 restoreFormTripSelects();
                 showToast('Fuel purchase recorded!');
             } else {
@@ -1104,6 +1121,7 @@ function setupEventListeners() {
         const payload = {
             amount: parseFloat(amountInput.value),
             name: nameInput.value.trim() || null,
+            location: document.getElementById('accommodation-location').value.trim() || null,
             note: document.getElementById('accommodation-note').value.trim() || null,
             entryTime: currentEntryTime(),
             trip: tripVal === 'none' ? null : { id: parseInt(tripVal) }
@@ -1121,6 +1139,7 @@ function setupEventListeners() {
                 accommodationEntries.unshift(saved);
                 updateUI();
                 accommodationForm.reset();
+                clearLocationStatus('accommodation-location-status');
                 restoreFormTripSelects();
                 showToast('Accommodation recorded!');
             } else {
@@ -1144,6 +1163,7 @@ function setupEventListeners() {
         const payload = {
             amount: parseFloat(amountInput.value),
             name: nameInput.value.trim() || null,
+            location: document.getElementById('food-location').value.trim() || null,
             note: document.getElementById('food-note').value.trim() || null,
             entryTime: currentEntryTime(),
             trip: tripVal === 'none' ? null : { id: parseInt(tripVal) }
@@ -1161,6 +1181,7 @@ function setupEventListeners() {
                 foodEntries.unshift(saved);
                 updateUI();
                 foodForm.reset();
+                clearLocationStatus('food-location-status');
                 restoreFormTripSelects();
                 showToast('Food expense recorded!');
             } else {
@@ -1179,6 +1200,83 @@ function setupEventListeners() {
             applyTheme(currentTheme === 'light' ? 'dark' : 'light');
         });
     }
+}
+
+async function fillCurrentLocation(button) {
+    const input = document.getElementById(button.dataset.target);
+    const status = document.getElementById(button.dataset.status);
+    const label = button.querySelector('span');
+    if (!input || !status || !label) {
+        console.error('Location autofill control is missing its input, status, or label.');
+        return;
+    }
+
+    const originalLabel = label.textContent;
+    button.disabled = true;
+    label.textContent = 'Getting location...';
+    status.textContent = 'Waiting for device location permission...';
+
+    try {
+        if (!window.isSecureContext) {
+            throw new Error('Location access requires HTTPS or localhost.');
+        }
+        if (!navigator.geolocation) {
+            throw new Error('This browser does not support device location.');
+        }
+
+        const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: false,
+                maximumAge: 60_000,
+                timeout: 10_000
+            });
+        }).catch((error) => {
+            const messages = {
+                1: 'Location permission was denied. You can enter the location manually.',
+                2: 'Your device could not determine its location.',
+                3: 'Getting device location timed out. Please try again.'
+            };
+            throw new Error(messages[error.code] || 'Could not get device location.');
+        });
+
+        status.textContent = 'Finding a nearby place name...';
+        const response = await fetch(LOCATION_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude
+            })
+        });
+        const result = await response.json().catch(() => {
+            throw new Error('Could not read the location service response.');
+        });
+        if (!response.ok) {
+            const messages = {
+                404: 'No nearby place name was found. You can enter the location manually.',
+                429: 'Please wait a moment before requesting another location.',
+                502: 'The place-name service is temporarily unavailable.'
+            };
+            throw new Error(result.error || messages[response.status] || 'Could not find a nearby place name.');
+        }
+        if (!result.location) {
+            throw new Error('The location service returned no place name.');
+        }
+
+        input.value = result.location;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        status.textContent = 'Location filled. You can edit it.';
+    } catch (error) {
+        console.error('Location autofill failed:', error);
+        status.textContent = error instanceof Error ? error.message : 'Could not fill the location.';
+    } finally {
+        label.textContent = originalLabel;
+        button.disabled = false;
+    }
+}
+
+function clearLocationStatus(statusId) {
+    document.getElementById(statusId).textContent = '';
 }
 
 // Restore all trip selects in forms to match the current active filter
@@ -1220,6 +1318,7 @@ function openEditModal(type, id) {
     document.getElementById('edit-group-name').classList.add('hidden');
     document.getElementById('edit-location').required = false;
     document.getElementById('edit-liters').required   = false;
+    document.getElementById('edit-location-status').textContent = '';
 
     // Common: amount + note + trip
     document.getElementById('edit-amount').value = entry.amount;
@@ -1234,6 +1333,7 @@ function openEditModal(type, id) {
         document.getElementById('edit-modal-title').textContent = 'Edit Toll Entry';
         document.getElementById('edit-group-location').classList.remove('hidden');
         document.getElementById('edit-group-toll-type').classList.remove('hidden');
+        document.getElementById('edit-location-label').textContent = 'Toll Plaza Location';
         document.getElementById('edit-location').value   = entry.location;
         document.getElementById('edit-location').required = true;
         const tollTypeVal = entry.tollType || 'National';
@@ -1242,6 +1342,7 @@ function openEditModal(type, id) {
         document.getElementById('edit-modal-title').textContent = 'Edit Fuel Entry';
         document.getElementById('edit-group-location').classList.remove('hidden');
         document.getElementById('edit-group-liters').classList.remove('hidden');
+        document.getElementById('edit-location-label').textContent = 'Fuel Station / Location';
         document.getElementById('edit-location').value   = entry.location;
         document.getElementById('edit-location').required = true;
         document.getElementById('edit-liters').value     = entry.liters;
@@ -1249,11 +1350,17 @@ function openEditModal(type, id) {
     } else if (type === 'accommodation') {
         document.getElementById('edit-modal-title').textContent = 'Edit Accommodation';
         document.getElementById('edit-group-name').classList.remove('hidden');
+        document.getElementById('edit-group-location').classList.remove('hidden');
+        document.getElementById('edit-location-label').textContent = 'Location (Optional)';
+        document.getElementById('edit-location').value = entry.location || '';
         document.getElementById('edit-name-label').textContent = 'Hotel / Place (Optional)';
         document.getElementById('edit-name').value = entry.name || '';
     } else if (type === 'food') {
         document.getElementById('edit-modal-title').textContent = 'Edit Food Entry';
         document.getElementById('edit-group-name').classList.remove('hidden');
+        document.getElementById('edit-group-location').classList.remove('hidden');
+        document.getElementById('edit-location-label').textContent = 'Location (Optional)';
+        document.getElementById('edit-location').value = entry.location || '';
         document.getElementById('edit-name-label').textContent = 'Restaurant / Dish (Optional)';
         document.getElementById('edit-name').value = entry.name || '';
     }
@@ -1296,6 +1403,7 @@ editModalForm?.addEventListener('submit', async (e) => {
         payload.liters   = parseFloat(document.getElementById('edit-liters').value);
     } else if (type === 'accommodation' || type === 'food') {
         payload.name = document.getElementById('edit-name').value.trim() || null;
+        payload.location = document.getElementById('edit-location').value.trim() || null;
     }
 
     const apiMap = {

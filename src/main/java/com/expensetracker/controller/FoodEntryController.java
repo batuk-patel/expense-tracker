@@ -30,6 +30,8 @@ public class FoodEntryController {
             entry.setAmount(((Number) body.get("amount")).doubleValue());
             Object name = body.get("name");
             entry.setName(name != null && !name.toString().isBlank() ? name.toString() : null);
+            Object location = body.get("location");
+            entry.setLocation(locationValue(location));
             Object note = body.get("note");
             entry.setNote(note != null && !note.toString().isBlank() ? note.toString() : null);
             entry.setEntryTime(DateTimeUtil.parse(body.get("entryTime")));
@@ -75,13 +77,16 @@ public class FoodEntryController {
     @PutMapping("/{id}")
     public ResponseEntity<?> updateFoodEntry(@PathVariable Long id, @RequestBody Map<String, Object> body) {
         try {
-            if (foodEntryService.getFoodEntryById(id).isEmpty()) {
+            FoodEntry existingEntry = foodEntryService.getFoodEntryById(id).orElse(null);
+            if (existingEntry == null) {
                 return ResponseEntity.notFound().build();
             }
             FoodEntry entry = new FoodEntry();
             entry.setAmount(((Number) body.get("amount")).doubleValue());
             Object name = body.get("name");
             entry.setName(name != null && !name.toString().isBlank() ? name.toString() : null);
+            Object location = body.get("location");
+            entry.setLocation(body.containsKey("location") ? locationValue(location) : existingEntry.getLocation());
             Object note = body.get("note");
             entry.setNote(note != null && !note.toString().isBlank() ? note.toString() : null);
 
@@ -100,5 +105,9 @@ public class FoodEntryController {
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Error updating food entry: " + e.getMessage());
         }
+    }
+
+    private static String locationValue(Object value) {
+        return value != null && !value.toString().isBlank() ? value.toString().trim() : null;
     }
 }

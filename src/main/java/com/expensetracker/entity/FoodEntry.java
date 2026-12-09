@@ -18,6 +18,9 @@ public class FoodEntry {
     @Column(nullable = true)
     private String name;
 
+    @Column(nullable = true)
+    private String location;
+
     @Column(nullable = false)
     private LocalDateTime entryTime;
 
@@ -69,6 +72,14 @@ public class FoodEntry {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
     }
 
     public LocalDateTime getEntryTime() {

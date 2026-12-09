@@ -658,6 +658,41 @@ body.history-open {
     transition: var(--transition-fast);
 }
 
+.location-input-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+}
+
+.location-input-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.location-input-row .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.btn-use-current-location:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.location-status,
+.location-attribution {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+}
+
+.location-status:empty {
+    display: none;
+}
+
+.location-attribution a {
+    color: var(--color-blue);
+}
+
 .form-group input::placeholder {
     color: var(--text-muted);
 }

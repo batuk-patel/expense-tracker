@@ -11,6 +11,14 @@ A simple REST API for tracking toll entries with amount and location, along with
 - **PostgreSQL Database**: Persistent storage
 - **Free Deployment**: Deploy to Railway for free
 
+## Optional location autofill
+
+Expense forms can use the browser's location permission to fill a nearby place name. The user must click **Use current location**; the browser needs HTTPS (or localhost) and the user may continue to type a location manually.
+
+Reverse geocoding uses the public OpenStreetMap Nominatim service without an API key or per-request fee. The application rounds coordinates before lookup and does not persist them, caches successful place names in memory, and limits external requests to one per second. Nominatim is a community service with usage limits and no uptime guarantee. OpenStreetMap attribution is shown beside the location controls.
+
+The Nominatim endpoint and identifying User-Agent are configured with `app.geocoding.nominatim-url` and `app.geocoding.user-agent` in `application.properties`.
+
 ## API Endpoints
 
 ### Create Entry

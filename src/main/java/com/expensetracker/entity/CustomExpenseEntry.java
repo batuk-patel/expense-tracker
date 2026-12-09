@@ -32,6 +32,9 @@ public class CustomExpenseEntry {
     @Column(nullable = true)
     private String note;
 
+    @Column(nullable = true)
+    private String location;
+
     @Column(nullable = false)
     private LocalDateTime entryTime;
 
@@ -59,6 +62,9 @@ public class CustomExpenseEntry {
 
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
+
+    public String getLocation() { return location; }
+    public void setLocation(String location) { this.location = location; }
 
     public LocalDateTime getEntryTime() { return entryTime; }
     public void setEntryTime(LocalDateTime entryTime) { this.entryTime = entryTime; }

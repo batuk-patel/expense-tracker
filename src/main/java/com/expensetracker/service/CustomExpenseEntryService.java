@@ -48,7 +48,7 @@ public class CustomExpenseEntryService {
 
     public CustomExpenseEntry createEntry(Long tripId, Long fieldId, Double amount,
                                           String textValue, Double numberValue,
-                                          String note, Object entryTime) {
+                                          String note, String location, Object entryTime) {
         Trip trip = tripService.getTripById(tripId)
                 .orElseThrow(() -> new IllegalArgumentException("Trip not found"));
         TripCustomField field = fieldService.getFieldById(fieldId)
@@ -64,6 +64,7 @@ public class CustomExpenseEntryService {
         entry.setTextValue(textValue);
         entry.setNumberValue(numberValue);
         entry.setNote(note);
+        entry.setLocation(location);
         entry.setEntryTime(DateTimeUtil.parse(entryTime));
         return saveEntry(entry);
     }

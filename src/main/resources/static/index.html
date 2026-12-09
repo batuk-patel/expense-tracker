@@ -274,7 +274,12 @@
                         </div>
                         <div class="form-group">
                             <label for="toll-location">Toll Plaza Location</label>
-                            <input type="text" id="toll-location" placeholder="e.g. Yamuna Expressway Toll" required>
+                            <div class="location-input-row">
+                                <input type="text" id="toll-location" placeholder="e.g. Yamuna Expressway Toll" required>
+                                <button type="button" class="btn btn-secondary btn-sm btn-use-current-location" data-target="toll-location" data-status="toll-location-status"><span>Use current location</span></button>
+                            </div>
+                            <span class="location-status" id="toll-location-status" aria-live="polite"></span>
+                            <small class="location-attribution">Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
                         </div>
                         <div class="form-group">
                             <label>Type of Toll</label>
@@ -325,7 +330,12 @@
                         </div>
                         <div class="form-group">
                             <label for="fuel-location">Fuel Station / Location</label>
-                            <input type="text" id="fuel-location" placeholder="e.g. Indian Oil, Sector 62" required>
+                            <div class="location-input-row">
+                                <input type="text" id="fuel-location" placeholder="e.g. Indian Oil, Sector 62" required>
+                                <button type="button" class="btn btn-secondary btn-sm btn-use-current-location" data-target="fuel-location" data-status="fuel-location-status"><span>Use current location</span></button>
+                            </div>
+                            <span class="location-status" id="fuel-location-status" aria-live="polite"></span>
+                            <small class="location-attribution">Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
                         </div>
                         <div class="form-group">
                             <label for="fuel-note">Note (Optional)</label>
@@ -366,6 +376,15 @@
                             </div>
                         </div>
                         <div class="form-group">
+                            <label for="accommodation-location">Location (Optional)</label>
+                            <div class="location-input-row">
+                                <input type="text" id="accommodation-location" placeholder="City, neighborhood, or place">
+                                <button type="button" class="btn btn-secondary btn-sm btn-use-current-location" data-target="accommodation-location" data-status="accommodation-location-status"><span>Use current location</span></button>
+                            </div>
+                            <span class="location-status" id="accommodation-location-status" aria-live="polite"></span>
+                            <small class="location-attribution">Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
+                        </div>
+                        <div class="form-group">
                             <label for="accommodation-note">Note (Optional)</label>
                             <input type="text" id="accommodation-note" placeholder="e.g. Deluxe Room, booking reference">
                         </div>
@@ -402,6 +421,15 @@
                                 <label for="food-name">Restaurant / Dish (Optional)</label>
                                 <input type="text" id="food-name" placeholder="e.g. Café 17, Pizza">
                             </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="food-location">Location (Optional)</label>
+                            <div class="location-input-row">
+                                <input type="text" id="food-location" placeholder="City, neighborhood, or place">
+                                <button type="button" class="btn btn-secondary btn-sm btn-use-current-location" data-target="food-location" data-status="food-location-status"><span>Use current location</span></button>
+                            </div>
+                            <span class="location-status" id="food-location-status" aria-live="polite"></span>
+                            <small class="location-attribution">Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
                         </div>
                         <div class="form-group">
                             <label for="food-note">Note (Optional)</label>
@@ -450,6 +478,15 @@
                         <div class="form-group hidden" id="custom-expense-number-group">
                             <label for="custom-expense-number">Value</label>
                             <input type="number" id="custom-expense-number" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label for="custom-expense-location">Location (Optional)</label>
+                            <div class="location-input-row">
+                                <input type="text" id="custom-expense-location" placeholder="City, neighborhood, or place">
+                                <button type="button" class="btn btn-secondary btn-sm btn-use-current-location" data-target="custom-expense-location" data-status="custom-expense-location-status"><span>Use current location</span></button>
+                            </div>
+                            <span class="location-status" id="custom-expense-location-status" aria-live="polite"></span>
+                            <small class="location-attribution">Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
                         </div>
                         <div class="form-group">
                             <label for="custom-expense-note">Note (Optional)</label>
@@ -585,10 +622,15 @@
                     <input type="number" id="edit-amount" step="0.01" min="0.01" required>
                 </div>
 
-                <!-- Location (Toll & Fuel) -->
+                <!-- Location -->
                 <div class="form-group hidden" id="edit-group-location">
-                    <label for="edit-location">Location</label>
-                    <input type="text" id="edit-location">
+                    <label for="edit-location" id="edit-location-label">Location</label>
+                    <div class="location-input-row">
+                        <input type="text" id="edit-location">
+                        <button type="button" class="btn btn-secondary btn-sm btn-use-current-location" data-target="edit-location" data-status="edit-location-status"><span>Use current location</span></button>
+                    </div>
+                    <span class="location-status" id="edit-location-status" aria-live="polite"></span>
+                    <small class="location-attribution">Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
                 </div>
 
                 <!-- Toll Type (Toll only) -->
