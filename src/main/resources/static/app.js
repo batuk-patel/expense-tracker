@@ -55,7 +55,6 @@ const fuelLogsList = document.getElementById('fuel-logs-list');
 const accommodationLogsList = document.getElementById('accommodation-logs-list');
 const foodLogsList = document.getElementById('food-logs-list');
 const combinedLogsList = document.getElementById('combined-logs-list');
-const badgeCombinedCountEl = document.getElementById('badge-combined-count');
 
 const toastEl = document.getElementById('toast');
 
@@ -92,9 +91,10 @@ const customExpenseFieldGroup = document.getElementById('custom-expense-field-gr
 const expenseCategoryButtons = document.getElementById('expense-category-buttons');
 const expenseCategoryPanel = document.getElementById('expense-category-panel');
 const customLogsList = document.getElementById('custom-logs-list');
-const badgeCustomCountEl = document.getElementById('badge-custom-count');
 const customFieldHistoryCards = new Map();
 const customFieldKpiCards = new Map();
+const historyPanelFilters = new Map();
+const historyPanelViews = new Map();
 const historyPage = document.getElementById('history-page');
 const historyPageTitle = document.getElementById('history-page-title');
 const historyPageContent = document.getElementById('history-page-content');
@@ -104,7 +104,8 @@ const historyCards = {
     toll: { card: document.getElementById('card-toll-logs'), title: 'Toll Payments' },
     fuel: { card: document.getElementById('card-fuel-logs'), title: 'Fuel Purchases' },
     accommodation: { card: document.getElementById('card-accommodation-logs'), title: 'Accommodation' },
-    food: { card: document.getElementById('card-food-logs'), title: 'Food Expenses' }
+    food: { card: document.getElementById('card-food-logs'), title: 'Food Expenses' },
+    custom: { card: cardCustomExpenseLogs, title: 'Custom Expenses' }
 };
 let lastHistoryTrigger = null;
 
@@ -538,7 +539,6 @@ function updateUI() {
     renderFoodLogs(filteredFood);
     renderCustomLogs(filteredCustom);
     renderCombinedLogs(filteredTolls, filteredFuels, filteredAccommodation, filteredFood, filteredCustom);
-    badgeCustomCountEl.textContent = `${filteredCustom.length} entries`;
 }
 
 function renderCustomFieldSummaries(entries) {
@@ -574,6 +574,8 @@ function renderCustomFieldSummaries(entries) {
         if (!activeFieldIds.has(fieldId)) {
             history.card.remove();
             customFieldHistoryCards.delete(key);
+            historyPanelFilters.delete(key);
+            historyPanelViews.delete(key);
         }
     });
 
@@ -641,17 +643,174 @@ function renderCustomFieldSummaries(entries) {
             history = {
                 card: panel,
                 title: fieldLabel,
-                list: panel.querySelector('.logs-list-wrapper'),
-                badge: panel.querySelector('.badge')
+                list: panel.querySelector('.logs-list-wrapper')
             };
             customFieldHistoryCards.set(historyKey, history);
         }
         history.title = fieldLabel;
         history.card.querySelector('.card-title').textContent = `${history.title} History`;
-        history.badge.textContent = countLabel;
-        renderCustomLogsInto(history.list, fieldEntries);
+        registerHistoryPanel(historyKey, history.card, fieldEntries, {
+            locationForEntry: entry => entry.location,
+            summaryLabel: field.fieldType === 'NUMBER' ? 'Filtered number total'
+                : field.fieldType === 'TEXT' ? 'Filtered entries' : 'Filtered total',
+            summarize: filtered => {
+                if (field.fieldType === 'AMOUNT') {
+                    return formatCurrency(filtered.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0));
+                }
+                if (field.fieldType === 'NUMBER') {
+                    const total = filtered.reduce((sum, entry) => sum + (Number(entry.numberValue) || 0), 0);
+                    return total.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+                }
+                return `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'}`;
+            },
+            render: filtered => renderCustomLogsInto(history.list, filtered)
+        });
         logsColumn.appendChild(history.card);
     });
+}
+
+function registerHistoryPanel(key, card, entries, options) {
+    let filters = historyPanelFilters.get(key);
+    if (!filters) {
+        filters = { type: 'all', location: 'all', date: 'all' };
+        historyPanelFilters.set(key, filters);
+    }
+
+    const toolbar = ensureHistoryFilterControls(card, key);
+    const typeValues = options.typeForEntry
+        ? [...new Set(entries.map(options.typeForEntry).filter(Boolean).map(value => String(value).trim()).filter(Boolean))].sort()
+        : [];
+    const locationValues = options.locationForEntry
+        ? [...new Set(entries.map(options.locationForEntry).filter(Boolean).map(value => String(value).trim()).filter(Boolean))].sort()
+        : [];
+
+    filters.type = updateHistoryFilterSelect(
+        toolbar.querySelector('[data-history-filter="type"]'),
+        [{ value: 'all', label: 'All types' }, ...typeValues.map(value => ({ value: `type:${value}`, label: value }))],
+        filters.type,
+        typeValues.length > 0);
+    filters.location = updateHistoryFilterSelect(
+        toolbar.querySelector('[data-history-filter="location"]'),
+        [{ value: 'all', label: 'All locations' }, ...locationValues.map(value => ({ value: `location:${value}`, label: value }))],
+        filters.location,
+        locationValues.length > 0);
+    filters.date = updateHistoryFilterSelect(
+        toolbar.querySelector('[data-history-filter="date"]'),
+        [
+            { value: 'all', label: 'All dates' },
+            { value: 'today', label: 'Today' },
+            { value: '7days', label: 'Past 7 days' },
+            { value: '30days', label: 'Past 30 days' },
+            { value: 'month', label: 'This month' }
+        ],
+        filters.date,
+        true);
+
+    historyPanelViews.set(key, { card, entries, options });
+    const filteredEntries = entries.filter(entry =>
+        matchesHistoryValue(options.typeForEntry, entry, filters.type, 'type:')
+        && matchesHistoryValue(options.locationForEntry, entry, filters.location, 'location:')
+        && matchesHistoryDate(entry, filters.date));
+
+    const total = options.summarize(filteredEntries);
+    card.querySelector('.history-filter-total-label').textContent = options.summaryLabel || 'Filtered total';
+    card.querySelector('.history-filter-total-value').textContent = total;
+    const badge = card.querySelector('.logs-header .badge');
+    if (badge) {
+        badge.textContent = `${filteredEntries.length} entr${filteredEntries.length === 1 ? 'y' : 'ies'}`;
+    }
+    options.render(filteredEntries);
+}
+
+function ensureHistoryFilterControls(card, key) {
+    card.dataset.historyKey = key;
+    let toolbar = card.querySelector('.history-filter-toolbar');
+    if (toolbar) return toolbar;
+
+    toolbar = document.createElement('div');
+    toolbar.className = 'history-filter-toolbar';
+    [
+        ['type', 'Type'],
+        ['location', 'Location'],
+        ['date', 'Date']
+    ].forEach(([filter, label]) => {
+        const group = document.createElement('label');
+        group.className = 'history-filter-group hidden';
+        group.dataset.historyFilterGroup = filter;
+
+        const labelText = document.createElement('span');
+        labelText.className = 'history-filter-label';
+        labelText.textContent = label;
+
+        const selectWrapper = document.createElement('div');
+        selectWrapper.className = 'select-wrapper';
+        const select = document.createElement('select');
+        select.dataset.historyFilter = filter;
+        select.setAttribute('aria-label', `Filter history by ${label.toLowerCase()}`);
+        selectWrapper.appendChild(select);
+        group.append(labelText, selectWrapper);
+        toolbar.appendChild(group);
+    });
+
+    const summary = document.createElement('div');
+    summary.className = 'history-filter-total';
+    summary.innerHTML = '<span class="history-filter-total-label"></span><strong class="history-filter-total-value"></strong>';
+
+    card.querySelector('.logs-header').after(toolbar, summary);
+    return toolbar;
+}
+
+function updateHistoryFilterSelect(select, options, selectedValue, visible) {
+    const group = select.closest('.history-filter-group');
+    group.classList.toggle('hidden', !visible);
+    select.replaceChildren(...options.map(({ value, label }) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        return option;
+    }));
+
+    const selectedOptionExists = options.some(option => option.value === selectedValue);
+    select.value = selectedOptionExists ? selectedValue : 'all';
+    return select.value;
+}
+
+function matchesHistoryValue(getValue, entry, selectedValue, prefix) {
+    if (!getValue || selectedValue === 'all') return true;
+    return `${prefix}${String(getValue(entry) || '').trim()}` === selectedValue;
+}
+
+function matchesHistoryDate(entry, filter) {
+    if (filter === 'all') return true;
+
+    const date = new Date(entry.entryTime || entry.entry?.entryTime);
+    if (!Number.isFinite(date.getTime())) return false;
+
+    const now = new Date();
+    if (filter === 'today') {
+        return getAppDateKey(date) === getAppDateKey(now);
+    }
+    if (filter === '7days') {
+        return date.getTime() >= now.getTime() - 7 * 24 * 60 * 60 * 1000;
+    }
+    if (filter === '30days') {
+        return date.getTime() >= now.getTime() - 30 * 24 * 60 * 60 * 1000;
+    }
+    if (filter === 'month') {
+        return getAppDateKey(date).slice(0, 7) === getAppDateKey(now).slice(0, 7);
+    }
+    return true;
+}
+
+function getAppDateKey(date) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: APP_TIMEZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
 }
 
 function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
@@ -695,7 +854,15 @@ function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
             }))
     ].sort((a, b) => new Date(b.entry.entryTime) - new Date(a.entry.entryTime));
 
-    badgeCombinedCountEl.textContent = `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`;
+    registerHistoryPanel('combined', historyCards.combined.card, entries, {
+        typeForEntry: entry => entry.category,
+        locationForEntry: entry => entry.entry.location,
+        summarize: filtered => formatCurrency(filtered.reduce((sum, item) => sum + (Number(item.entry.amount) || 0), 0)),
+        render: renderCombinedLogItems
+    });
+}
+
+function renderCombinedLogItems(entries) {
     if (entries.length === 0) {
         combinedLogsList.innerHTML = `
             <div class="empty-state">
@@ -723,8 +890,16 @@ function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
     `).join('');
 }
 
-// Render Toll Logs
 function renderTollLogs(entries) {
+    registerHistoryPanel('toll', historyCards.toll.card, entries, {
+        typeForEntry: entry => entry.tollType,
+        locationForEntry: entry => entry.location,
+        summarize: filtered => formatCurrency(filtered.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),
+        render: renderTollLogsInto
+    });
+}
+
+function renderTollLogsInto(entries) {
     if (entries.length === 0) {
         tollLogsList.innerHTML = `
             <div class="empty-state">
@@ -758,8 +933,15 @@ function renderTollLogs(entries) {
     `).join('');
 }
 
-// Render Fuel Logs
 function renderFuelLogs(entries) {
+    registerHistoryPanel('fuel', historyCards.fuel.card, entries, {
+        locationForEntry: entry => entry.location,
+        summarize: filtered => formatCurrency(filtered.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),
+        render: renderFuelLogsInto
+    });
+}
+
+function renderFuelLogsInto(entries) {
     if (entries.length === 0) {
         fuelLogsList.innerHTML = `
             <div class="empty-state">
@@ -794,6 +976,14 @@ function renderFuelLogs(entries) {
 }
 
 function renderAccommodationLogs(entries) {
+    registerHistoryPanel('accommodation', historyCards.accommodation.card, entries, {
+        locationForEntry: entry => entry.location,
+        summarize: filtered => formatCurrency(filtered.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),
+        render: renderAccommodationLogsInto
+    });
+}
+
+function renderAccommodationLogsInto(entries) {
     if (entries.length === 0) {
         accommodationLogsList.innerHTML = `
             <div class="empty-state">
@@ -828,6 +1018,14 @@ function renderAccommodationLogs(entries) {
 }
 
 function renderFoodLogs(entries) {
+    registerHistoryPanel('food', historyCards.food.card, entries, {
+        locationForEntry: entry => entry.location,
+        summarize: filtered => formatCurrency(filtered.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),
+        render: renderFoodLogsInto
+    });
+}
+
+function renderFoodLogsInto(entries) {
     if (entries.length === 0) {
         foodLogsList.innerHTML = `
             <div class="empty-state">
@@ -876,7 +1074,14 @@ function formatCustomValue(entry) {
 }
 
 function renderCustomLogs(entries) {
-    renderCustomLogsInto(customLogsList, entries);
+    registerHistoryPanel('custom', historyCards.custom.card, entries, {
+        typeForEntry: entry => entry.customField && entry.customField.name,
+        locationForEntry: entry => entry.location,
+        summarize: filtered => formatCurrency(filtered
+            .filter(entry => entry.customField && entry.customField.fieldType === 'AMOUNT')
+            .reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),
+        render: filtered => renderCustomLogsInto(customLogsList, filtered)
+    });
 }
 
 function renderCustomLogsInto(list, entries) {
@@ -940,6 +1145,20 @@ function setupEventListeners() {
             event.preventDefault();
             openHistory(`custom:${card.dataset.customFieldId}`, card);
         }
+    });
+
+    historyPageContent.addEventListener('change', (event) => {
+        const select = event.target.closest('[data-history-filter]');
+        if (!select) return;
+
+        const panel = select.closest('.logs-card');
+        const key = panel && panel.dataset.historyKey;
+        const view = key && historyPanelViews.get(key);
+        const filters = key && historyPanelFilters.get(key);
+        if (!view || !filters) return;
+
+        filters[select.dataset.historyFilter] = select.value;
+        registerHistoryPanel(key, view.card, view.entries, view.options);
     });
 
     historyBackButton.addEventListener('click', closeHistory);
