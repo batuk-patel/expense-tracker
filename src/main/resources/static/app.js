@@ -92,6 +92,8 @@ const expenseCategoryButtons = document.getElementById('expense-category-buttons
 const expenseCategoryPanel = document.getElementById('expense-category-panel');
 const customLogsList = document.getElementById('custom-logs-list');
 const badgeCustomCountEl = document.getElementById('badge-custom-count');
+const customFieldHistoryCards = new Map();
+const customFieldKpiCards = new Map();
 const historyPage = document.getElementById('history-page');
 const historyPageTitle = document.getElementById('history-page-title');
 const historyPageContent = document.getElementById('history-page-content');
@@ -136,7 +138,7 @@ function setupPageSections() {
 }
 
 function openHistory(category, trigger) {
-    const history = historyCards[category];
+    const history = historyCards[category] || customFieldHistoryCards.get(category);
     if (!history) return;
 
     historyPageContent.querySelectorAll('.logs-card').forEach(card => card.classList.add('hidden'));
@@ -478,6 +480,7 @@ function updateUI() {
     totalAccommodationEl.textContent = formatCurrency(totalAccommodation);
     totalFoodEl.textContent = formatCurrency(totalFood);
     totalLitersEl.textContent = `${totalLiters.toFixed(2)} L`;
+    renderCustomFieldSummaries(filteredCustom);
 
     tollCountEl.textContent = `${filteredTolls.length} payment${filteredTolls.length === 1 ? '' : 's'}`;
     fuelCountEl.textContent = `${filteredFuels.length} log${filteredFuels.length === 1 ? '' : 's'}`;
@@ -508,6 +511,115 @@ function updateUI() {
     renderCustomLogs(filteredCustom);
     renderCombinedLogs(filteredTolls, filteredFuels, filteredAccommodation, filteredFood, filteredCustom);
     badgeCustomCountEl.textContent = `${filteredCustom.length} entries`;
+}
+
+function renderCustomFieldSummaries(entries) {
+    const dashboard = document.querySelector('.dashboard-grid');
+    const logsColumn = document.querySelector('.logs-column');
+    if (!dashboard || !logsColumn) return;
+
+    const fieldsById = new Map();
+    tripCustomFields.forEach(field => fieldsById.set(Number(field.id), field));
+    entries.forEach(entry => {
+        if (entry.customField) {
+            const fieldId = Number(entry.customField.id);
+            fieldsById.set(fieldId, {
+                ...entry.customField,
+                ...fieldsById.get(fieldId)
+            });
+        }
+    });
+
+    const fields = [...fieldsById.values()].sort((a, b) =>
+        (a.sortOrder || 0) - (b.sortOrder || 0) || a.name.localeCompare(b.name));
+    const activeFieldIds = new Set(fields.map(field => Number(field.id)));
+
+    customFieldKpiCards.forEach((card, fieldId) => {
+        if (!activeFieldIds.has(fieldId)) {
+            card.remove();
+            customFieldKpiCards.delete(fieldId);
+        }
+    });
+    customFieldHistoryCards.forEach((history, key) => {
+        const fieldId = Number(key.slice('custom:'.length));
+        if (!activeFieldIds.has(fieldId)) {
+            history.card.remove();
+            customFieldHistoryCards.delete(key);
+        }
+    });
+
+    fields.forEach(field => {
+        const fieldId = Number(field.id);
+        const fieldEntries = entries.filter(entry =>
+            entry.customField && Number(entry.customField.id) === fieldId);
+        const countLabel = `${fieldEntries.length} entr${fieldEntries.length === 1 ? 'y' : 'ies'}`;
+        let summary;
+        let meta;
+
+        if (field.fieldType === 'AMOUNT') {
+            const total = fieldEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+            summary = formatCurrency(total);
+            meta = countLabel;
+        } else if (field.fieldType === 'NUMBER') {
+            const total = fieldEntries.reduce((sum, entry) => sum + (Number(entry.numberValue) || 0), 0);
+            summary = total.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            meta = `Number total · ${countLabel}`;
+        } else {
+            summary = countLabel;
+            meta = 'Text field';
+        }
+
+        let card = customFieldKpiCards.get(fieldId);
+        if (!card) {
+            card = document.createElement('div');
+            card.className = 'kpi-card custom-field-kpi';
+            card.dataset.customFieldId = fieldId;
+            card.setAttribute('role', 'button');
+            card.tabIndex = 0;
+            card.innerHTML = `
+                <div class="kpi-content">
+                    <span class="kpi-label"></span>
+                    <span class="kpi-value"></span>
+                    <span class="kpi-meta"></span>
+                </div>
+                <div class="kpi-icon-wrapper circle-orange" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                </div>`;
+            customFieldKpiCards.set(fieldId, card);
+        }
+        card.querySelector('.kpi-label').textContent = field.name;
+        card.querySelector('.kpi-value').textContent = summary;
+        card.querySelector('.kpi-meta').textContent = meta;
+        card.setAttribute('aria-label', `${field.name}: ${summary}. View history.`);
+        dashboard.appendChild(card);
+
+        const historyKey = `custom:${fieldId}`;
+        let history = customFieldHistoryCards.get(historyKey);
+        if (!history) {
+            const panel = document.createElement('section');
+            panel.className = 'logs-card hidden custom-field-history';
+            panel.innerHTML = `
+                <div class="logs-header">
+                    <h2 class="card-title"></h2>
+                    <span class="badge badge-orange"></span>
+                </div>
+                <div class="logs-list-wrapper"></div>`;
+            history = {
+                card: panel,
+                title: field.name,
+                list: panel.querySelector('.logs-list-wrapper'),
+                badge: panel.querySelector('.badge')
+            };
+            customFieldHistoryCards.set(historyKey, history);
+        }
+        history.title = field.name;
+        history.card.querySelector('.card-title').textContent = `${history.title} History`;
+        history.badge.textContent = countLabel;
+        renderCustomLogsInto(history.list, fieldEntries);
+        logsColumn.appendChild(history.card);
+    });
 }
 
 function renderCombinedLogs(tolls, fuels, accommodation, food, custom) {
@@ -732,15 +844,19 @@ function formatCustomValue(entry) {
 }
 
 function renderCustomLogs(entries) {
+    renderCustomLogsInto(customLogsList, entries);
+}
+
+function renderCustomLogsInto(list, entries) {
     if (entries.length === 0) {
-        customLogsList.innerHTML = `
+        list.innerHTML = `
             <div class="empty-state">
                 <p>No custom entries logged yet.</p>
             </div>`;
         return;
     }
 
-    customLogsList.innerHTML = entries.map(entry => `
+    list.innerHTML = entries.map(entry => `
         <div class="log-item custom-item" data-id="${entry.id}">
             <div class="log-details">
                 <div class="log-title-row">
@@ -779,6 +895,19 @@ function setupEventListeners() {
                 openHistory(category, card);
             }
         });
+    });
+
+    const dashboard = document.querySelector('.dashboard-grid');
+    dashboard.addEventListener('click', (event) => {
+        const card = event.target.closest('.custom-field-kpi');
+        if (card) openHistory(`custom:${card.dataset.customFieldId}`, card);
+    });
+    dashboard.addEventListener('keydown', (event) => {
+        const card = event.target.closest('.custom-field-kpi');
+        if (card && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            openHistory(`custom:${card.dataset.customFieldId}`, card);
+        }
     });
 
     historyBackButton.addEventListener('click', closeHistory);
@@ -912,6 +1041,7 @@ function setupEventListeners() {
                 await fetchCustomFieldsForTrip(tripId);
                 renderCustomFieldsList();
                 updateCustomExpenseFieldSelect();
+                updateUI();
                 showToast('Custom field added!');
             } else {
                 throw new Error('Add field failed');

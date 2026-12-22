@@ -487,6 +487,7 @@ body.history-open {
 #kpi-fuel-volume::before { background: var(--color-orange); }
 #kpi-accommodation-spend::before { background: var(--color-pink); }
 #kpi-food-spend::before { background: var(--color-rose); }
+.custom-field-kpi::before { background: var(--color-orange); }
 
 .kpi-content {
     display: flex;
