@@ -16,6 +16,7 @@ let foodEntries = [];
 let customExpenseEntries = [];
 let trips = [];
 let tripCustomFields = [];
+let allTripCustomFields = [];
 let currentTripFilter = 'all';
 let currentActivityFilter = 'all';
 let selectedExpenseCategory = null;
@@ -252,6 +253,28 @@ async function fetchCustomFieldsForTrip(tripId) {
     }
 }
 
+async function fetchCustomFieldsForAllTrips() {
+    let failedRequests = 0;
+    const fieldLists = await Promise.all(trips.map(async trip => {
+        try {
+            const res = await fetch(`${TRIP_API}/${trip.id}/custom-fields`);
+            if (!res.ok) {
+                throw new Error(`Request failed with status ${res.status}`);
+            }
+            return await res.json();
+        } catch (err) {
+            failedRequests++;
+            console.error(`Error fetching custom fields for trip ${trip.name}:`, err);
+            return [];
+        }
+    }));
+
+    allTripCustomFields = fieldLists.flat();
+    if (failedRequests > 0) {
+        showToast('Some trip custom fields could not be loaded.', true);
+    }
+}
+
 async function updateTripSpecificPanels() {
     const tripId = getSelectedTripId();
     const hasTrip = tripId !== null;
@@ -264,6 +287,11 @@ async function updateTripSpecificPanels() {
     if (!hasTrip) {
         renameTripPanel.classList.add('hidden');
         tripCustomFields = [];
+        if (currentTripFilter === 'all') {
+            await fetchCustomFieldsForAllTrips();
+        } else {
+            allTripCustomFields = [];
+        }
         renderCustomFieldsList();
         updateCustomExpenseFieldSelect();
         return;
@@ -519,7 +547,8 @@ function renderCustomFieldSummaries(entries) {
     if (!dashboard || !logsColumn) return;
 
     const fieldsById = new Map();
-    tripCustomFields.forEach(field => fieldsById.set(Number(field.id), field));
+    const availableFields = currentTripFilter === 'all' ? allTripCustomFields : tripCustomFields;
+    availableFields.forEach(field => fieldsById.set(Number(field.id), field));
     entries.forEach(entry => {
         if (entry.customField) {
             const fieldId = Number(entry.customField.id);
@@ -553,6 +582,9 @@ function renderCustomFieldSummaries(entries) {
         const fieldEntries = entries.filter(entry =>
             entry.customField && Number(entry.customField.id) === fieldId);
         const countLabel = `${fieldEntries.length} entr${fieldEntries.length === 1 ? 'y' : 'ies'}`;
+        const fieldLabel = currentTripFilter === 'all' && field.trip && field.trip.name
+            ? `${field.name} · ${field.trip.name}`
+            : field.name;
         let summary;
         let meta;
 
@@ -589,10 +621,10 @@ function renderCustomFieldSummaries(entries) {
                 </div>`;
             customFieldKpiCards.set(fieldId, card);
         }
-        card.querySelector('.kpi-label').textContent = field.name;
+        card.querySelector('.kpi-label').textContent = fieldLabel;
         card.querySelector('.kpi-value').textContent = summary;
         card.querySelector('.kpi-meta').textContent = meta;
-        card.setAttribute('aria-label', `${field.name}: ${summary}. View history.`);
+        card.setAttribute('aria-label', `${fieldLabel}: ${summary}. View history.`);
         dashboard.appendChild(card);
 
         const historyKey = `custom:${fieldId}`;
@@ -608,13 +640,13 @@ function renderCustomFieldSummaries(entries) {
                 <div class="logs-list-wrapper"></div>`;
             history = {
                 card: panel,
-                title: field.name,
+                title: fieldLabel,
                 list: panel.querySelector('.logs-list-wrapper'),
                 badge: panel.querySelector('.badge')
             };
             customFieldHistoryCards.set(historyKey, history);
         }
-        history.title = field.name;
+        history.title = fieldLabel;
         history.card.querySelector('.card-title').textContent = `${history.title} History`;
         history.badge.textContent = countLabel;
         renderCustomLogsInto(history.list, fieldEntries);
